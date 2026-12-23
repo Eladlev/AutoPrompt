@@ -3,6 +3,9 @@ import logging
 import pandas as pd
 from pathlib import Path
 from datetime import datetime
+from math import isfinite
+from numbers import Real
+from typing import Iterable
 import csv
 
 from utils.dedup import Dedup
@@ -13,6 +16,7 @@ class DatasetBase:
     """
 
     def __init__(self, config):
+        self._next_id = 0
         if config.records_path is None:
             self.records = pd.DataFrame(columns=['id', 'text', 'prediction',
                                                  'annotation', 'metadata', 'score', 'batch_id'])
@@ -50,6 +54,14 @@ class DatasetBase:
         extract_records = extract_records.reset_index(drop=True)
         return extract_records
 
+    def _reserve_ids(self, record_ids: Iterable) -> None:
+        # CSVs may contain a mix of numeric IDs and names. Keep the original values intact.
+        for record_id in record_ids:
+            if isinstance(record_id, str) and record_id.isdecimal():
+                record_id = int(record_id)
+            if isinstance(record_id, Real) and isfinite(record_id):
+                self._next_id = max(self._next_id, int(record_id) + 1)
+
     def add(self, sample_list: dict = None, batch_id: int = None, records: pd.DataFrame = None):
         """
         Add records to the dataset.
@@ -58,8 +70,10 @@ class DatasetBase:
         :param records: dataframes, update using pandas
         """
         if records is None:
-            records = pd.DataFrame([{'id': len(self.records) + i, 'text': sample, 'batch_id': batch_id} for
+            self._reserve_ids(self.records.get('id', ()))
+            records = pd.DataFrame([{'id': self._next_id + i, 'text': sample, 'batch_id': batch_id} for
                        i, sample in enumerate(sample_list)])
+            self._next_id += len(records)
         self.records = pd.concat([self.records, records], ignore_index=True)
 
     def update(self, records: pd.DataFrame):
@@ -80,6 +94,7 @@ class DatasetBase:
         # Remove null annotations
         if len(self.records.loc[self.records["annotation"]=="Discarded"]) > 0:
             discarded_annotation_records = self.records.loc[self.records["annotation"]=="Discarded"]
+            self._reserve_ids(discarded_annotation_records.index)
             #TODO: direct `discarded_annotation_records` to another dataset to be used later for corner-cases
             self.records = self.records.loc[self.records["annotation"]!="Discarded"]
 
