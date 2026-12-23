@@ -140,7 +140,7 @@ class DatasetBase:
             if len(df_samples) < n:
                 df_samples = self.records.head(n)
         else:
-            df_samples = self.records.sample(n)
+            df_samples = self.records.sample(n=min(n, len(self.records)))
         return df_samples
 
     @staticmethod
