@@ -220,14 +220,14 @@ class BenchmarkOptimizer:
 
             print(f'Score: {score:.2%} | Errors: {len(errors)}/{len(self.dataset.records)}')
 
-            # Update best
+            # Compare against the previous best, but keep improvements even on the stopping step.
+            should_stop = self.stop_criteria()
             if score > self.best_score:
                 self.best_score = score
                 self.best_prompt = self.cur_prompt
                 print(f'New best: {score:.2%}')
 
-            # Check stopping criteria
-            if self.stop_criteria():
+            if should_stop:
                 print('Stopping criteria reached.')
                 break
 
